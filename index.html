@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Investment Simulator</title>
+    <!-- Library for rendering charts -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Library for saving as image -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <!-- Library for saving as PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    
+    <style>
+        :root {
+            --bg-color: #121212;
+            --panel-bg: #1e1e1e;
+            --text-primary: #ffffff;
+            --text-secondary: #b3b3b3;
+            --accent-color: #03dac6;
+            --accent-hover: #02b3a2;
+            --principal-color: #bb86fc;
+            --profit-color: #03dac6;
+            --border-color: #333333;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            max-width: 900px;
+            width: 100%;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 24px;
+            margin-bottom: 30px;
+            color: var(--text-primary);
+        }
+
+        .app-grid {
+            display: grid;
+            grid-template-columns: 300px 1fr;
+            gap: 20px;
+        }
+
+        .input-panel {
+            background-color: var(--panel-bg);
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 14px;
+            color: var(--text-secondary);
+        }
+
+        input {
+            width: 100%;
+            padding: 10px;
+            background-color: #2d2d2d;
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            border-radius: 4px;
+            box-sizing: border-box;
+            font-size: 16px;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: var(--accent-color);
+        }
+
+        .btn {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 4px;
+            font-size: 16px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background-color 0.2s;
+            margin-bottom: 10px;
+        }
+
+        .btn-calc {
+            background-color: var(--accent-color);
+            color: #000000;
+        }
+
+        .btn-calc:hover {
+            background-color: var(--accent-hover);
+        }
+
+        .btn-export {
+            background-color: transparent;
+            border: 1px solid var(--accent-color);
+            color: var(--accent-color);
+        }
+
+        .btn-export:hover {
+            background-color: rgba(3, 218, 198, 0.1);
+        }
+
+        .result-panel {
+            background-color: var(--panel-bg);
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .summary {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .summary-card {
+            background-color: #2d2d2d;
+            padding: 15px;
+            border-radius: 6px;
+            text-align: center;
+        }
+
+        .summary-title {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-bottom: 5px;
+        }
+
+        .summary-value {
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .val-total { color: var(--text-primary); }
+        .val-principal { color: var(--principal-color); }
+        .val-profit { color: var(--profit-color); }
+
+        .chart-container {
+            position: relative;
+            flex-grow: 1;
+            min-height: 300px;
+        }
+
+        /* --- スマートフォン向けのレスポンシブ対応 --- */
+        @media (max-width: 768px) {
+            body {
+                padding: 10px; /* 画面端の余白を縮小 */
+            }
+
+            h1 {
+                font-size: 20px;
+                margin-bottom: 20px;
+            }
+
+            .app-grid {
+                grid-template-columns: 1fr; /* 入力と結果を縦並びに */
+                gap: 15px;
+            }
+
+            .summary {
+                grid-template-columns: 1fr; /* サマリーカードを縦並びに */
+                gap: 10px;
+            }
+
+            .summary-card {
+                padding: 12px;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                text-align: left;
+            }
+
+            .summary-title {
+                margin-bottom: 0;
+                font-size: 14px;
+            }
+
+            .chart-container {
+                min-height: 250px; /* グラフの高さを少し抑える */
+                margin-top: 10px;
+            }
+            
+            .input-panel, .result-panel {
+                padding: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Investment Simulator</h1>
+    
+    <div class="app-grid">
+        <!-- Input Area -->
+        <div class="input-panel">
+            <div class="form-group">
+                <label for="monthly">Monthly Investment (¥)</label>
+                <input type="number" id="monthly" value="50000" step="1000">
+            </div>
+            <div class="form-group">
+                <label for="rate">Expected Annual Return (%)</label>
+                <input type="number" id="rate" value="5" step="0.1">
+            </div>
+            <div class="form-group">
+                <label for="years">Investment Period (Years)</label>
+                <input type="number" id="years" value="20" step="1">
+            </div>
+            <button class="btn btn-calc" onclick="calculate()">Run Simulation</button>
+            
+            <div style="margin-top: 30px;">
+                <label>Save Results</label>
+                <button class="btn btn-export" onclick="exportImage()">Save as Image (PNG)</button>
+                <button class="btn btn-export" onclick="exportPDF()">Save as PDF</button>
+            </div>
+        </div>
+
+        <!-- Results & Export Area -->
+        <div class="result-panel" id="export-area">
+            <div class="summary">
+                <div class="summary-card">
+                    <div class="summary-title">Final Total Amount</div>
+                    <div class="summary-value val-total" id="res-total">¥0</div>
+                </div>
+                <div class="summary-card">
+                    <div class="summary-title">Principal</div>
+                    <div class="summary-value val-principal" id="res-principal">¥0</div>
+                </div>
+                <div class="summary-card">
+                    <div class="summary-title">Total Profit</div>
+                    <div class="summary-value val-profit" id="res-profit">¥0</div>
+                </div>
+            </div>
+            <div class="chart-container">
+                <canvas id="myChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let myChart = null;
+
+    // Function to format numbers with commas and currency symbol
+    const formatCurrency = (num) => {
+        return "¥" + Math.floor(num).toLocaleString();
+    };
+
+    function calculate() {
+        const monthly = parseFloat(document.getElementById('monthly').value);
+        const rate = parseFloat(document.getElementById('rate').value) / 100;
+        const years = parseInt(document.getElementById('years').value);
+
+        const monthlyRate = rate / 12;
+        const totalMonths = years * 12;
+
+        let labels = [];
+        let principalData = [];
+        let profitData = [];
+
+        let currentPrincipal = 0;
+        let currentTotal = 0;
+
+        for (let i = 1; i <= totalMonths; i++) {
+            currentPrincipal += monthly;
+            currentTotal = (currentTotal + monthly) * (1 + monthlyRate);
+
+            // Record data annually
+            if (i % 12 === 0) {
+                labels.push('Year ' + (i / 12));
+                principalData.push(currentPrincipal);
+                profitData.push(currentTotal - currentPrincipal);
+            }
+        }
+
+        const finalTotal = currentTotal;
+        const finalPrincipal = currentPrincipal;
+        const finalProfit = finalTotal - finalPrincipal;
+
+        // Update the summary section
+        document.getElementById('res-total').textContent = formatCurrency(finalTotal);
+        document.getElementById('res-principal').textContent = formatCurrency(finalPrincipal);
+        document.getElementById('res-profit').textContent = formatCurrency(finalProfit);
+
+        updateChart(labels, principalData, profitData);
+    }
+
+    function updateChart(labels, principalData, profitData) {
+        const ctx = document.getElementById('myChart').getContext('2d');
+
+        if (myChart) {
+            myChart.destroy();
+        }
+
+        // Disable animation so that the rendering is complete when saving
+        Chart.defaults.color = '#b3b3b3';
+        Chart.defaults.font.family = "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+
+        myChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: 'Principal',
+                        data: principalData,
+                        backgroundColor: '#bb86fc', 
+                        stack: 'Stack 0',
+                    },
+                    {
+                        label: 'Profit',
+                        data: profitData,
+                        backgroundColor: '#03dac6', 
+                        stack: 'Stack 0',
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: false, 
+                scales: {
+                    x: {
+                        stacked: true,
+                        grid: { color: '#333333' }
+                    },
+                    y: {
+                        stacked: true,
+                        grid: { color: '#333333' },
+                        ticks: {
+                            callback: function(value) {
+                                return value.toLocaleString();
+                            }
+                        }
+                    }
+                },
+                plugins: {
+                    legend: {
+                        labels: { color: '#ffffff' }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                let label = context.dataset.label || '';
+                                if (label) { label += ': '; }
+                                if (context.parsed.y !== null) {
+                                    label += formatCurrency(context.parsed.y);
+                                }
+                                return label;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // For exporting: Ensures the target element's background is explicitly set
+    async function captureElement() {
+        const element = document.getElementById('export-area');
+        // Temporarily apply direct styling to prevent transparent backgrounds upon saving
+        const originalBg = element.style.backgroundColor;
+        element.style.backgroundColor = '#1e1e1e';
+        
+        const canvas = await html2canvas(element, {
+            scale: 2, 
+            backgroundColor: '#1e1e1e'
+        });
+        
+        element.style.backgroundColor = originalBg;
+        return canvas;
+    }
+
+    async function exportImage() {
+        try {
+            const canvas = await captureElement();
+            const link = document.createElement('a');
+            link.download = 'simulation_result.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        } catch (error) {
+            console.error("Failed to save image", error);
+            alert("Failed to save the image.");
+        }
+    }
+
+    async function exportPDF() {
+        try {
+            const canvas = await captureElement();
+            const imgData = canvas.toDataURL('image/png');
+            
+            // Initialize jsPDF (A4 Landscape)
+            const { jsPDF } = window.jspdf;
+            const pdf = new jsPDF({
+                orientation: 'landscape',
+                unit: 'mm',
+                format: 'a4'
+            });
+
+            const pdfWidth = pdf.internal.pageSize.getWidth();
+            const pdfHeight = pdf.internal.pageSize.getHeight();
+            
+            const imgProps = pdf.getImageProperties(imgData);
+            const ratio = imgProps.width / imgProps.height;
+            
+            // Add margins
+            const margin = 10;
+            let finalWidth = pdfWidth - (margin * 2);
+            let finalHeight = finalWidth / ratio;
+
+            if (finalHeight > (pdfHeight - (margin * 2))) {
+                finalHeight = pdfHeight - (margin * 2);
+                finalWidth = finalHeight * ratio;
+            }
+
+            const x = (pdfWidth - finalWidth) / 2;
+            const y = (pdfHeight - finalHeight) / 2;
+
+            pdf.setFillColor(18, 18, 18); 
+            pdf.rect(0, 0, pdfWidth, pdfHeight, 'F');
+            pdf.addImage(imgData, 'PNG', x, y, finalWidth, finalHeight);
+            pdf.save('simulation_result.pdf');
+        } catch (error) {
+            console.error("Failed to save PDF", error);
+            alert("Failed to save the PDF.");
+        }
+    }
+
+    window.onload = calculate;
+</script>
+
+</body>
+</html>
